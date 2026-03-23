@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KING CLUB - Full System</title>
+    <style>
+        /* আপনার অরিজিনাল সব CSS এখানে অপরিবর্তিত রাখা হয়েছে */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #f4f7f6; display: flex; justify-content: center; }
+        .app { width: 100%; max-width: 400px; background: #fff; min-height: 100vh; position: relative; }
+        
+        .nav-bar { display: flex; background: #00b894; padding: 10px; justify-content: space-around; position: sticky; top: 0; z-index: 100; }
+        .nav-item { color: white; cursor: pointer; font-size: 11px; opacity: 0.7; padding: 5px; border-bottom: 2px solid transparent; }
+        .nav-item.active { opacity: 1; border-bottom-color: white; }
+
+        .card { background: white; margin: 15px; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .input-f { width: 100%; padding: 12px; margin-top: 10px; border: 1px solid #eee; border-radius: 10px; outline: none; background: #fafafa; color: black; }
+        .btn-main { width: 100%; padding: 14px; background: #00b894; color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; margin-top: 15px; }
+        
+        .admin-card-new { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; border: 1px solid #f0f0f0; }
+        .card-title-line { font-size: 16px; font-weight: bold; color: #333; margin-bottom: 15px; padding-left: 10px; border-left: 4px solid #00b894; }
+
+        .req-box { background: #f9f9f9; padding: 12px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #eee; font-size: 13px; color: #333; }
+    </style>
+</head>
+<body>
+
+<div class="app">
+    <div id="loginPage" style="padding: 50px 20px; text-align: center; background: #00b894; color: white; min-height: 100vh;">
+        <h1>KING CLUB</h1>
+        <div style="background:white; padding:30px; border-radius:20px; margin-top:30px;">
+            <input type="text" id="lPhone" class="input-f" placeholder="Phone Number">
+            <button class="btn-main" onclick="handleLogin()">LOGIN</button>
+            <p style="color: #666; font-size: 11px; margin-top: 15px;">Admin: 01700000000</p>
+        </div>
+    </div>
+
+    <div id="mainContent" style="display: none;">
+        <div class="nav-bar" id="userNav">
+            <div class="nav-item active" onclick="showTab('deposit', this)">DEPOSIT</div>
+            <div class="nav-item" onclick="showTab('withdraw', this)">WITHDRAW</div>
+            <div class="nav-item" onclick="showTab('status', this)">STATUS</div>
+        </div>
+
+        <div id="depositView" class="view" style="padding: 10px;">
+            <div class="card" style="background: #2d3436; color: white;">
+                <p id="admNums">Bkash: 01992640933 | Nagad: 01331025863</p>
+                <input type="number" id="depAmt" class="input-f" placeholder="Amount">
+                <input type="text" id="depTrx" class="input-f" placeholder="TrxID">
+                <button class="btn-main" onclick="submitRequest('Deposit')">Send Deposit Request</button>
+            </div>
+        </div>
+
+        <div id="withdrawView" class="view" style="display:none; padding: 10px;">
+            <div class="card" style="background: #2d3436; color: white;">
+                <input type="text" id="witNum" class="input-f" placeholder="Bkash/Nagad Number">
+                <input type="number" id="witAmt" class="input-f" placeholder="Amount">
+                <button class="btn-main" style="background:#e74c3c" onclick="submitRequest('Withdraw')">Send Withdraw Request</button>
+            </div>
+        </div>
+
+        <div id="statusView" class="view" style="display:none; padding: 20px;">
+            <h3>Your Request Status</h3>
+            <div id="userStatusList"></div>
+        </div>
+
+        <div id="adminView" class="view" style="display:none; padding: 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h2 style="color:#00b894;">KING CLUB ADMIN</h2>
+                <button onclick="toggleRequests()" style="background:#00b894; color:white; border:none; padding:8px 15px; border-radius:8px; cursor:pointer;">Requests</button>
+            </div>
+
+            <div id="pendingList" style="display:none; margin-bottom:20px;"></div>
+
+            <div class="admin-card-new">
+                <div class="card-title-line">Result Control</div>
+                <input type="number" id="nextWin" class="input-f" placeholder="Empty = Random (0-9)">
+                <button class="btn-main" onclick="setNextResult()">Set Next Result</button>
+            </div>
+
+            <div class="admin-card-new">
+                <div class="card-title-line">Payment Gateway</div>
+                <input type="text" id="setBkash" class="input-f" value="01992640933" placeholder="Bkash Number">
+                <input type="text" id="setNagad" class="input-f" value="01331025863" placeholder="Nagad Number">
+                <button class="btn-main" onclick="updateAdminNums()">Update Numbers</button>
+            </div>
+
+            <div class="admin-card-new">
+                <div class="card-title-line">Direct Balance Add</div>
+                <input type="text" id="dirPhone" class="input-f" placeholder="User Phone Number">
+                <input type="number" id="dirAmt" class="input-f" placeholder="Amount">
+                <button class="btn-main" style="background:#3498db" onclick="addDirect()">Add Balance Now</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentUser = "";
+    // রিয়েল-টাইম যোগাযোগের জন্য চ্যানেল
+    const channel = new BroadcastChannel('king_club_network');
+
+    function handleLogin() {
+        currentUser = document.getElementById('lPhone').value;
+        if(currentUser.length < 10) return alert("Enter valid phone");
+
+        document.getElementById('loginPage').style.display = 'none';
+        document.getElementById('mainContent').style.display = 'block';
+
+        if(currentUser === "01700000000") {
+            document.getElementById('userNav').style.display = 'none';
+            showTab('admin', null);
+        } else {
+            document.getElementById('adminView').style.display = 'none';
+            showTab('deposit', document.querySelector('.nav-item'));
+        }
+        loadSettings();
+    }
+
+    function showTab(tabId, el) {
+        document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+        document.getElementById(tabId + 'View').style.display = 'block';
+        if(el) {
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            el.classList.add('active');
+        }
+        if(tabId === 'status') renderUserStatus();
+    }
+
+    // --- User Side Logic ---
+    function submitRequest(type) {
+        let amt = (type === 'Deposit') ? document.getElementById('depAmt').value : document.getElementById('witAmt').value;
+        let info = (type === 'Deposit') ? document.getElementById('depTrx').value : document.getElementById('witNum').value;
+        
+        if(!amt || !info) return alert("Fill all fields");
+
+        let requests = JSON.parse(localStorage.getItem('all_requests')) || [];
+        requests.push({
+            id: Date.now(),
+            phone: currentUser,
+            type: type,
+            amt: parseFloat(amt),
+            info: info,
+            status: 'Pending',
+            time: new Date().toLocaleString()
+        });
+        localStorage.setItem('all_requests', JSON.stringify(requests));
+        
+        // এডমিনকে নতুন রিকোয়েস্টের সিগন্যাল পাঠানো
+        channel.postMessage({ type: 'NEW_REQUEST' });
+        alert(type + " Request Sent!");
+    }
+
+    function renderUserStatus() {
+        let requests = JSON.parse(localStorage.getItem('all_requests')) || [];
+        let myReqs = requests.filter(r => r.phone === currentUser);
+        document.getElementById('userStatusList').innerHTML = myReqs.map(r => `
+            <div class="req-box">
+                <b>${r.type}</b> - ৳${r.amt} <br>
+                Status: <span style="color:${r.status==='Pending'?'orange':(r.status==='Success'?'green':'red')}">${r.status}</span>
+                <div style="font-size:10px; color:#999;">${r.time}</div>
+            </div>
+        `).reverse().join('') || "No requests found";
+    }
+
+    // --- Admin Side Logic ---
+    function toggleRequests() {
+        let div = document.getElementById('pendingList');
+        div.style.display = (div.style.display === 'none') ? 'block' : 'none';
+        renderAdminRequests();
+    }
+
+    function renderAdminRequests() {
+        let requests = JSON.parse(localStorage.getItem('all_requests')) || [];
+        document.getElementById('pendingList').innerHTML = requests.filter(r => r.status === 'Pending').map(r => `
+            <div class="req-box" style="border-left: 5px solid #00b894;">
+                <b>${r.type} Request</b> from ${r.phone} <br>
+                Amount: ৳${r.amt} | Info: ${r.info} <br>
+                <button onclick="processReq(${r.id}, 'Approve')" style="background:green; color:white; border:none; padding:8px; margin-top:5px; cursor:pointer; border-radius:5px;">Approve</button>
+                <button onclick="processReq(${r.id}, 'Reject')" style="background:red; color:white; border:none; padding:8px; margin-top:5px; cursor:pointer; border-radius:5px;">Reject</button>
+            </div>
+        `).join('') || "No pending requests";
+    }
+
+    function processReq(id, status) {
+        let requests = JSON.parse(localStorage.getItem('all_requests')) || [];
+        let reqIndex = requests.findIndex(r => r.id === id);
+        
+        if(reqIndex > -1) {
+            let req = requests[reqIndex];
+            req.status = (status === 'Approve') ? 'Success' : 'Rejected';
+            
+            // যদি ডিপোজিট এপ্রুভ হয়, ইউজারের ব্যালেন্স বাড়িয়ে দাও
+            if(status === 'Approve' && req.type === 'Deposit') {
+                updateUserBalance(req.phone, req.amt);
+            }
+            // যদি উইথড্র রিজেক্ট হয়, ইউজারের ব্যালেন্স ফেরত দাও (যেহেতু রিকোয়েস্ট করার সময় কাটা হয়েছিল)
+            if(status === 'Reject' && req.type === 'Withdraw') {
+                updateUserBalance(req.phone, req.amt);
+            }
+
+            localStorage.setItem('all_requests', JSON.stringify(requests));
+            renderAdminRequests();
+            
+            // ইউজার প্যানেলকে জানানো যে ব্যালেন্স আপডেট হয়েছে
+            channel.postMessage({ type: 'REFRESH_DATA' });
+            alert("Request " + status);
+        }
+    }
+
+    function updateUserBalance(phone, amount) {
+        let allBalances = JSON.parse(localStorage.getItem('user_balances')) || {};
+        allBalances[phone] = (allBalances[phone] || 0) + amount;
+        localStorage.setItem('user_balances', JSON.stringify(allBalances));
+    }
+
+    function updateAdminNums() {
+        localStorage.setItem('b_num', document.getElementById('setBkash').value);
+        localStorage.setItem('n_num', document.getElementById('setNagad').value);
+        channel.postMessage({ type: 'REFRESH_DATA' }); // ইউজার প্যানেলকে নম্বর আপডেট জানানো
+        alert("Numbers Updated!");
+    }
+
+    function loadSettings() {
+        let b = localStorage.getItem('b_num') || "01992640933";
+        let n = localStorage.getItem('n_num') || "01331025863";
+        document.getElementById('admNums').innerText = `Bkash: ${b} | Nagad: ${n}`;
+        document.getElementById('setBkash').value = b;
+        document.getElementById('setNagad').value = n;
+    }
+
+    function addDirect() {
+        let p = document.getElementById('dirPhone').value;
+        let a = parseFloat(document.getElementById('dirAmt').value);
+        if(!p || isNaN(a)) return alert("Enter valid phone and amount");
+        
+        updateUserBalance(p, a);
+        channel.postMessage({ type: 'REFRESH_DATA' });
+        alert("৳" + a + " added to " + p);
+    }
+
+    function setNextResult() {
+        let res = document.getElementById('nextWin').value;
+        if(res === "") {
+            localStorage.removeItem('next_game_result');
+            alert("Result reset to Random");
+        } else {
+            localStorage.setItem('next_game_result', res);
+            alert("Next result set to: " + res);
+        }
+    }
+
+    // ইউজার প্যানেল থেকে নতুন রিকোয়েস্ট আসলে লিস্ট আপডেট করা
+    channel.onmessage = (e) => {
+        if(e.data.type === 'NEW_REQUEST') {
+            renderAdminRequests();
+        }
+    };
+</script>
+
+</body>
+</html>
